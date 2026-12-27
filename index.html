@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stakater Reloader Annotation Generator – Auto-Restart Pods on ConfigMap and Secret Changes</title>
+<meta name="description" content="Generate the right Stakater Reloader annotations for your Kubernetes Deployment, StatefulSet or DaemonSet: auto mode, ConfigMap-only, Secret-only, named resources or search and match.">
+<style>
+  :root {
+    --bg: #EAF1EC;
+    --card: #FFFFFF;
+    --text: #1E2621;
+    --muted: #5A665E;
+    --accent: #1F7A55;
+    --accent-dark: #165C40;
+    --soft: #DCEEE3;
+    --code-bg: #18201B;
+    --code-text: #D7F0DE;
+    --border: #D2DED6;
+    --h1-size: 36px;
+    --h2-size: 25px;
+    --h3-size: 19px;
+    --body-size: 17px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", -apple-system, Roboto, Arial, sans-serif;
+    font-size: var(--body-size);
+    line-height: 1.7;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 42px 20px 60px; }
+  header { text-align: center; margin-bottom: 26px; }
+  h1 { font-size: var(--h1-size); line-height: 1.2; margin: 0 0 10px; }
+  h2 { font-size: var(--h2-size); margin: 36px 0 12px; }
+  h3 { font-size: var(--h3-size); margin: 0 0 8px; }
+  .lead { color: var(--muted); margin: 0; font-size: 18px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; margin: 16px 0; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  label { display: block; font-weight: 600; font-size: 15px; margin: 8px 0 6px; }
+  select, input {
+    width: 100%;
+    font-size: 16px;
+    padding: 9px 11px;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: #F8FBF9;
+    color: var(--text);
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 12px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 14px;
+    line-height: 1.6;
+    margin: 12px 0 0;
+  }
+  .copy {
+    margin-top: 10px;
+    background: var(--accent);
+    color: #fff;
+    border: 0;
+    border-radius: 10px;
+    padding: 9px 16px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .copy:hover { background: var(--accent-dark); }
+  code { background: var(--soft); padding: 2px 6px; border-radius: 6px; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); font-size: 15px; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  a { color: var(--accent-dark); font-weight: 600; }
+  .hidden { display: none; }
+  footer { text-align: center; color: var(--muted); font-size: 14px; margin-top: 44px; }
+  @media (max-width: 700px) {
+    :root { --h1-size: 28px; --h2-size: 22px; --h3-size: 18px; --body-size: 16px; }
+    .row { grid-template-columns: 1fr; }
+    h1, h2, h3, p, .lead { text-align: center; }
+    .wrap { padding: 28px 14px 44px; }
+    table { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Stakater Reloader Annotation Generator</h1>
+    <p class="lead">Pick your workload and reload strategy – copy the YAML.</p>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <label for="kind">Workload kind</label>
+        <select id="kind">
+          <option>Deployment</option>
+          <option>StatefulSet</option>
+          <option>DaemonSet</option>
+        </select>
+      </div>
+      <div>
+        <label for="name">Workload name</label>
+        <input id="name" value="my-app">
+      </div>
+    </div>
+
+    <label for="mode">Reload strategy</label>
+    <select id="mode">
+      <option value="auto">Auto – reload on any ConfigMap or Secret the pod uses</option>
+      <option value="auto-cm">Auto – ConfigMaps only</option>
+      <option value="auto-secret">Auto – Secrets only</option>
+      <option value="named">Only specific ConfigMaps / Secrets</option>
+      <option value="search">Search &amp; match – only resources marked for it</option>
+    </select>
+
+    <div id="namedBox" class="row hidden">
+      <div>
+        <label for="cms">ConfigMap names (comma separated)</label>
+        <input id="cms" placeholder="app-config, feature-flags">
+      </div>
+      <div>
+        <label for="secrets">Secret names (comma separated)</label>
+        <input id="secrets" placeholder="db-credentials">
+      </div>
+    </div>
+
+    <div id="searchBox" class="hidden">
+      <label for="matchName">ConfigMap or Secret to mark with "match"</label>
+      <input id="matchName" value="app-config">
+    </div>
+
+    <p class="hint" id="explain"></p>
+    <pre id="out"></pre>
+    <button class="copy" id="copyBtn">Copy YAML</button>
+  </div>
+
+  <h2>Annotation cheat sheet</h2>
+  <table>
+    <tr><th>Annotation (on the workload)</th><th>What it does</th></tr>
+    <tr><td><code>reloader.stakater.com/auto: "true"</code></td><td>Rolling restart when any ConfigMap or Secret used by the pods changes</td></tr>
+    <tr><td><code>configmap.reloader.stakater.com/auto: "true"</code></td><td>Same, but only watches ConfigMaps</td></tr>
+    <tr><td><code>secret.reloader.stakater.com/auto: "true"</code></td><td>Same, but only watches Secrets</td></tr>
+    <tr><td><code>configmap.reloader.stakater.com/reload: "a,b"</code></td><td>Only reacts to the named ConfigMaps</td></tr>
+    <tr><td><code>secret.reloader.stakater.com/reload: "c"</code></td><td>Only reacts to the named Secrets</td></tr>
+    <tr><td><code>reloader.stakater.com/search: "true"</code></td><td>Only reacts to ConfigMaps/Secrets that carry <code>reloader.stakater.com/match: "true"</code></td></tr>
+  </table>
+  <p class="hint">Annotations go in the workload's own <code>metadata.annotations</code>, not in the pod template.</p>
+
+  <h2>Installing Reloader</h2>
+  <div class="card">
+    <p>The usual way is the Helm chart:</p>
+    <pre>helm repo add stakater https://stakater.github.io/stakater-charts
+helm repo update
+helm install reloader stakater/reloader</pre>
+    <p>After that, add one of the annotations above to a workload, change the ConfigMap or Secret it uses, and watch the pods roll. Full install options, namespace scoping and troubleshooting are in this <a href="https://stakaterreloader.com/">Stakater Reloader guide</a>.</p>
+  </div>
+
+  <h2>Why pods don't restart – quick checks</h2>
+  <div class="card">
+    <p><strong>Annotation in the wrong place:</strong> it must be on the Deployment/StatefulSet/DaemonSet metadata, not under <code>spec.template</code>.</p>
+    <p><strong>Resource not referenced:</strong> auto mode only reacts to ConfigMaps and Secrets the pod actually mounts or uses as env.</p>
+    <p><strong>Namespace scope:</strong> if Reloader was installed to watch specific namespaces only, workloads elsewhere are ignored.</p>
+    <p><strong>Search mode:</strong> remember the <code>match</code> annotation on the ConfigMap or Secret itself.</p>
+    <p>More fixes, with example logs, are collected in the <a href="https://stakaterreloader.com/">Reloader troubleshooting guide</a>.</p>
+  </div>
+
+  <footer>
+    <p>Independent helper tool. Stakater Reloader is an open-source project by Stakater.</p>
+  </footer>
+
+</div>
+
+<script>
+  function list(v) {
+    return v.split(",").map(function (s) { return s.trim(); }).filter(Boolean).join(",");
+  }
+
+  function build(o) {
+    var ann = [];
+    var explain = "";
+    if (o.mode === "auto") { ann.push('reloader.stakater.com/auto: "true"'); explain = "Restarts the workload when any ConfigMap or Secret its pods use is updated."; }
+    if (o.mode === "auto-cm") { ann.push('configmap.reloader.stakater.com/auto: "true"'); explain = "Restarts only when a ConfigMap used by the pods changes."; }
+    if (o.mode === "auto-secret") { ann.push('secret.reloader.stakater.com/auto: "true"'); explain = "Restarts only when a Secret used by the pods changes."; }
+    if (o.mode === "named") {
+      var cms = list(o.cms), sec = list(o.secrets);
+      if (cms) ann.push('configmap.reloader.stakater.com/reload: "' + cms + '"');
+      if (sec) ann.push('secret.reloader.stakater.com/reload: "' + sec + '"');
+      if (!ann.length) ann.push('# add at least one ConfigMap or Secret name above');
+      explain = "Restarts only when one of the named resources changes.";
+    }
+    if (o.mode === "search") { ann.push('reloader.stakater.com/search: "true"'); explain = "Restarts only when a ConfigMap or Secret marked with the match annotation changes."; }
+
+    var yaml = "apiVersion: apps/v1\nkind: " + o.kind + "\nmetadata:\n  name: " + (o.name || "my-app") + "\n  annotations:\n" +
+      ann.map(function (a) { return "    " + a; }).join("\n") + "\nspec:\n  # ...your existing spec";
+
+    if (o.mode === "search") {
+      yaml += "\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: " + (o.matchName || "app-config") +
+        "\n  annotations:\n    reloader.stakater.com/match: \"true\"\ndata:\n  # ...your existing data";
+    }
+    return { yaml: yaml, explain: explain };
+  }
+
+  function v(id) { return document.getElementById(id).value; }
+
+  function update() {
+    var mode = v("mode");
+    document.getElementById("namedBox").classList.toggle("hidden", mode !== "named");
+    document.getElementById("searchBox").classList.toggle("hidden", mode !== "search");
+    var r = build({ kind: v("kind"), name: v("name").trim(), mode: mode, cms: v("cms"), secrets: v("secrets"), matchName: v("matchName").trim() });
+    document.getElementById("out").textContent = r.yaml;
+    document.getElementById("explain").textContent = r.explain;
+  }
+
+  ["kind", "name", "mode", "cms", "secrets", "matchName"].forEach(function (id) {
+    document.getElementById(id).addEventListener("input", update);
+  });
+
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var btn = this;
+    var text = document.getElementById("out").textContent;
+    function done() { btn.textContent = "Copied!"; setTimeout(function () { btn.textContent = "Copy YAML"; }, 1500); }
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(done, function () {});
+    } else {
+      var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(t);
+    }
+  });
+
+  update();
+</script>
+</body>
+</html>
